@@ -1,0 +1,94 @@
+select *from tbl_yelp_reviews;
+select *from tbl_business_data;
+
+--1.Find the No.Of Business in each category
+
+with cte as
+(
+select business_id,trim(A.value) as category
+from tbl_business_data,
+lateral split_to_table(categories,',') A)
+
+select category,count(*) as no_of_business from cte group by 1 order by 2 desc;
+
+--2.find the top 10 users who have reviewed most no.of busineses in the restaurants category
+
+select 
+r.user_id, count(distinct r.business_id) No_of_business
+from tbl_yelp_reviews r join tbl_business_data b
+on r.business_id=b.business_id 
+where b.categories ilike '%restaurant%'
+group by 1
+order by 2 desc
+limit 10;
+
+--3.Find the most popular categories of business (based on no.of reviews);
+with cte as
+(
+select business_id,trim(A.value) as category
+from tbl_business_data,
+lateral split_to_table(categories,',') A)
+
+select c.category, count(*) as no_of_reviews from 
+cte c join tbl_yelp_reviews r on c.business_id=r.business_id
+group by 1
+order by 2 desc;
+
+select count(*) from tbl_yelp_reviews;
+
+--4 find the top3 most recent reviews for each business.
+with cte as
+(select 
+r.*,b.name
+,row_number() over(partition by r.business_id order by r.review_date desc) as rnk
+from tbl_yelp_reviews r join tbl_business_data b
+on r.business_id=b.business_id )
+select *from cte where rnk<=3;
+
+--5 find the month with hishest No.Of reviews;
+select month(review_date) ,count(*) no_of_reviews
+from tbl_yelp_reviews
+group by 1
+order by 2 desc limit 1;
+
+--6 find the percentage of 5 star reviews for each business.
+
+select
+business_id, sum(case when review_star=5  then 1 else 0 end)*100/ count(*) as percentage
+from tbl_yelp_reviews group by business_id
+;
+
+--7 find the top 5 most reviwed business in each city;
+with cte as
+(select 
+city, business_id, sum(review_count) as cnt
+from tbl_business_data
+group by 1,2
+order by 1),
+cte2 as
+(select city,business_id, row_number() over(partition by city order by cnt desc) rnk from cte)
+
+select *from cte2 where rnk<=5;
+
+-- 8 find the average rating of busineses that have atleast 100 reviews.
+
+select 
+b.business_id,b.name, count(*) as tot_reviews, avg(r.review_star) as avg_rtng
+from tbl_yelp_reviews r join tbl_business_data b
+on r.business_id=b.business_id
+group by 1,2 having count(*)>=100
+
+
+--9 List the top 10 users who have written most reviews, along with businesses they reviewd.
+with cte as
+(select 
+user_id, count(*) as rvw_cnt
+from tbl_yelp_reviews
+group by 1 
+order by 2 desc limit 10)
+select 
+r.business_id,c1.* from
+cte c1 join tbl_yelp_reviews r on c1.user_id=r.user_id ;
+
+
+--10 
